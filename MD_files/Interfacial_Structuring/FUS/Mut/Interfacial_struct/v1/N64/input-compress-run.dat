@@ -1,0 +1,91 @@
+variable temperature equal 300
+variable randomSeed equal 1101
+
+# Initialise parameters for units and box type
+units       real
+dimension   3
+boundary    p p p
+atom_style  full
+bond_style  harmonic
+dielectric  80.0
+
+# Create new simulation box or load existing box
+read_data       input-structure-random.dat
+include         set_pair_param-Mpipi.dat
+velocity        all create ${temperature} ${randomSeed}
+special_bonds fene
+
+# Computational parameters
+neighbor  		3.5 multi
+comm_style      tiled
+
+neigh_modify    every 10 delay 0
+
+group Flex id 1:285 373:528 529:813 901:1056 1057:1341 1429:1584 1585:1869 1957:2112 2113:2397 2485:2640 2641:2925 3013:3168 3169:3453 3541:3696 3697:3981 4069:4224 4225:4509 4597:4752 4753:5037 5125:5280 5281:5565 5653:5808 5809:6093 6181:6336 6337:6621 6709:6864 6865:7149 7237:7392 7393:7677 7765:7920 7921:8205 8293:8448 8449:8733 8821:8976 8977:9261 9349:9504 9505:9789 9877:10032 10033:10317 10405:10560 10561:10845 10933:11088 11089:11373 11461:11616 11617:11901 11989:12144 12145:12429 12517:12672 12673:12957 13045:13200 13201:13485 13573:13728 13729:14013 14101:14256 14257:14541 14629:14784 14785:15069 15157:15312 15313:15597 15685:15840 15841:16125 16213:16368 16369:16653 16741:16896 16897:17181 17269:17424 17425:17709 17797:17952 17953:18237 18325:18480 18481:18765 18853:19008 19009:19293 19381:19536 19537:19821 19909:20064 20065:20349 20437:20592 20593:20877 20965:21120 21121:21405 21493:21648 21649:21933 22021:22176 22177:22461 22549:22704 22705:22989 23077:23232 23233:23517 23605:23760 23761:24045 24133:24288 24289:24573 24661:24816 24817:25101 25189:25344 25345:25629 25717:25872 25873:26157 26245:26400 26401:26685 26773:26928 26929:27213 27301:27456 27457:27741 27829:27984 27985:28269 28357:28512 28513:28797 28885:29040 29041:29325 29413:29568 29569:29853 29941:30096 30097:30381 30469:30624 30625:30909 30997:31152 31153:31437 31525:31680 31681:31965 32053:32208 32209:32493 32581:32736 32737:33021 33109:33264 33265:33549 33637:33792 
+ 
+group Rigid_0 id 286:372 814:900 1342:1428 1870:1956 2398:2484 2926:3012 3454:3540 3982:4068 4510:4596 5038:5124 5566:5652 6094:6180 6622:6708 7150:7236 7678:7764 8206:8292 8734:8820 9262:9348 9790:9876 10318:10404 10846:10932 11374:11460 11902:11988 12430:12516 12958:13044 13486:13572 14014:14100 14542:14628 15070:15156 15598:15684 16126:16212 16654:16740 17182:17268 17710:17796 18238:18324 18766:18852 19294:19380 19822:19908 20350:20436 20878:20964 21406:21492 21934:22020 22462:22548 22990:23076 23518:23604 24046:24132 24574:24660 25102:25188 25630:25716 26158:26244 26686:26772 27214:27300 27742:27828 28270:28356 28798:28884 29326:29412 29854:29940 30382:30468 30910:30996 31438:31524 31966:32052 32494:32580 33022:33108 33550:33636 
+  
+delete_bonds Rigid_0 multi
+ 
+neigh_modify exclude molecule/intra Rigid_0 
+ 
+fix fxrgd_0 Rigid_0 rigid/nve molecule
+fix fxnve Flex nve
+
+
+fix             fxlange all langevin ${temperature} ${temperature} 100000.0 ${randomSeed}
+
+fix             fxbal all balance 1000 1.1 rcb
+
+fix 			fixCOM all recenter INIT INIT INIT 
+
+# Thermo output settings
+thermo          10000
+thermo_style    custom step pe ecoul ke temp press density
+thermo_modify   flush yes
+
+# Emin replacement
+run 0
+velocity        all create 0 ${randomSeed}
+timestep 		0.00001
+run				1000
+velocity        all create 0 ${randomSeed}
+timestep 		0.001
+run				1000
+velocity        all create 0 ${randomSeed}
+timestep 		0.1
+run				1000
+velocity        all create 0 ${randomSeed}
+timestep 		1
+run				1000
+velocity        all create 0 ${randomSeed}
+timestep 		10
+run				1000
+velocity        all create 0 ${randomSeed}
+timestep 		10
+run				10000
+velocity        all create 0 ${randomSeed}
+timestep 		10
+run				20000
+velocity        all create 0 ${randomSeed}
+timestep 		10
+run				50000
+velocity        all create 0 ${randomSeed}
+timestep        10
+run             100000
+
+dump            1 all custom 5000 pulltraj.lammpstrj id mol type q x y z ix iy iz
+dump_modify     1 sort id
+dump            2 all xtc 5000 result.xtc
+
+velocity        all create ${temperature} ${randomSeed}
+timestep        10
+run             1000000
+
+run 0
+velocity        all create ${temperature} ${randomSeed}
+timestep        10
+run             30000000
+
+# write final configuration
+write_data      final_structure_compressed.dat nocoeff

@@ -1,0 +1,11 @@
+#!/bin/bash
+
+#SBATCH -n 64
+#SBATCH --time=219:50:00
+#SBATCH --job-name="Slab_run"
+#SBATCH --mem-per-cpu=1024
+
+module load stack/2024-06
+module load gcc/12.2.0
+module load openmpi/4.1.6
+mpirun -np 64 /cluster/home/schntimo/LAMMPS_installation/lammps-2Aug2023/build/lmp -in PS_Int_rig.dat

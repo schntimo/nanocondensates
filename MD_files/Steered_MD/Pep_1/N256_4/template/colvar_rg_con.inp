@@ -1,0 +1,18 @@
+colvarsTrajFrequency 0
+
+colvar {
+	name rg1
+	gyration {
+		atoms { atomNumbersRange 7681-7800 }
+	}
+}
+
+
+harmonicWalls {
+	name mywalls1
+	colvars rg1
+	lowerWalls 0
+	upperWalls 50
+	forceConstant 50.0
+}
+

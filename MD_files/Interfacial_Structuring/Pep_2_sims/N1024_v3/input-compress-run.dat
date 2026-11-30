@@ -1,0 +1,107 @@
+variable temperature equal 300
+variable randomSeed equal 9441
+
+# Initialise parameters for units and box type
+units       real
+dimension   3
+boundary    p p p
+atom_style  full
+bond_style  harmonic
+dielectric  80.0
+
+# Create new simulation box or load existing box
+read_data       input-structure-random.dat
+include         set_pair_param-Mpipi.dat
+velocity        all create ${temperature} ${randomSeed}
+special_bonds fene
+
+# Computational parameters
+neighbor  		3.5 multi
+comm_style      tiled
+neigh_modify    every 10 delay 0
+fix 			fxnve all nve
+fix             fxlange all langevin ${temperature} ${temperature} 50000.0 ${randomSeed}
+fix             fxbal all balance 1000 1.1 rcb
+fix 			fixCOM all recenter 0.5 0.5 0.5 units fraction
+
+# Thermo output settings
+thermo          10000
+thermo_style    custom step pe ecoul ke temp press density
+thermo_modify   flush yes
+
+# Relax sim by performing minimisation (this is helpful if we change the potential or sequence)
+min_style       fire
+timestep        0.0000001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.00001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.0001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.01
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.1
+minimize 0.0 1.0e-8 1000 100000
+timestep        1
+minimize 0.0 1.0e-8 1000 100000
+timestep        10
+minimize 0.0 1.0e-8 1000 100000
+
+# Equilibration 
+run 0
+velocity        all create ${temperature} ${randomSeed}
+timestep        10
+run             1000
+
+dump            1 all custom 5000 pulltraj.lammpstrj id mol type q x y z ix iy iz
+dump_modify     1 sort id
+dump            2 all xtc 5000 result.xtc
+
+# Start compression simulation
+fix 			Colvars all colvars colvar_compress.inp output colvar_out
+
+min_style       fire
+timestep        0.0000001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.00001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.0001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.01
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.1
+minimize 0.0 1.0e-8 1000 100000
+timestep        1
+minimize 0.0 1.0e-8 1000 100000
+timestep        10
+minimize 0.0 1.0e-8 1000 100000
+
+run 0
+velocity        all create ${temperature} ${randomSeed}
+timestep        10
+run             1000000
+
+min_style       fire
+timestep        0.0000001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.00001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.0001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.01
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.1
+minimize 0.0 1.0e-8 1000 100000
+timestep        1
+minimize 0.0 1.0e-8 1000 100000
+timestep        10
+minimize 0.0 1.0e-8 1000 100000
+
+unfix			Colvars
+
+run 0
+velocity        all create ${temperature} ${randomSeed}
+timestep        10
+run             30000000
+
+# write final configuration
+write_data      final_structure_compressed.dat nocoeff

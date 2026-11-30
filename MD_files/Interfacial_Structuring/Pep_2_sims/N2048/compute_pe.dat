@@ -1,0 +1,49 @@
+variable closeClip equal 5
+variable stride_ana equal 5*5000
+
+# Interface
+units       real
+dimension   3
+boundary    p p p
+atom_style  full
+bond_style  harmonic
+dielectric  80.0
+
+read_data   input-structure_with_beads.data
+
+set type 5  charge 0.75
+set type 7  charge -0.75
+set type 13 charge 0
+set type 1  charge 1
+
+bond_coeff          1     9.600     3.81 
+
+variable one equal 1.0
+variable two equal -1.0
+
+pair_style hybrid/scaled v_one lj/cut/coul/debye 0.126 35 v_two coul/debye 0.126 ${closeClip}
+pair_coeff * * lj/cut/coul/debye 0.0 1.0
+pair_coeff * * coul/debye ${closeClip}
+
+neigh_modify    every 1 delay 0
+neigh_modify 	exclude type 1 1
+
+# Thermo output settings
+thermo          1
+thermo_style    custom step evdwl ecoul elong epair press temp
+thermo_modify   flush yes
+
+compute 		pecom all pe/atom pair
+dump            dumpfor all custom ${stride_ana} pe.dump id mol type q x y z ix iy iz c_pecom
+
+dump_modify     dumpfor sort id
+
+neighbor  		3.5 multi
+comm_style      tiled
+neigh_modify    every 1 delay 0
+fix             fxbal all balance 100 1.1 rcb
+
+# adapt according to output frequency
+rerun			pulltraj.lammpstrj dump q x y z ix iy iz
+
+

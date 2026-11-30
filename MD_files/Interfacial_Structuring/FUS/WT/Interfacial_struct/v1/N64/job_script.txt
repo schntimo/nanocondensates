@@ -1,0 +1,11 @@
+#!/bin/bash
+
+#SBATCH -n 16
+#SBATCH --time=319:49:00
+#SBATCH --job-name="interf_struc"
+#SBATCH --mem-per-cpu=1024
+
+module load stack/2024-06
+module load gcc/12.2.0
+module load openmpi/4.1.6
+mpirun -np 16 /cluster/home/schntimo/LAMMPS_installation/lammps-2Aug2023/build/lmp -in input-compress-run.dat

@@ -1,0 +1,74 @@
+variable randomSeed equal 1200
+variable clusterSize equal 1
+variable pullvel equal -0.000002
+variable inisep equal 200
+variable simlen equal 10000000   #needs to match initial separation and pull vel
+
+variable temperature equal 300
+
+variable PV_FW equal -${pullvel}/2
+variable PV_BW equal ${pullvel}/2
+variable k_pull equal 5.0*${clusterSize}
+
+
+# Initialise parameters for units and box type
+units       real
+dimension   3
+boundary    p p p
+atom_style  full
+bond_style  harmonic
+dielectric  80.0
+
+# Create new simulation box or load existing box
+read_data       final_system.dat
+include         set_pair_param-Mpipi.dat
+velocity        all create ${temperature} ${randomSeed}
+special_bonds fene
+
+# Computational parameters
+neighbor  		3.5 multi
+comm_style      tiled
+neigh_modify    every 10 delay 0
+fix             fxnvt all nvt temp ${temperature} ${temperature} 5000.0 
+fix             fxbal  all balance 1000 1.1 rcb
+
+# Thermo output settings
+thermo          50000
+thermo_style    custom step pe ecoul ke temp press density
+thermo_modify   flush yes
+
+group			clusterA molecule <= ${clusterSize}
+group 			clusterB molecule > ${clusterSize}
+
+# Equilibration 
+fix 			fixCOM1 clusterA recenter INIT INIT INIT
+fix 			fixCOM2 clusterB recenter INIT INIT INIT
+fix 			fixtransF1 clusterA momentum 1 linear 1 1 1 angular 
+fix 			fixtransF2 clusterB momentum 1 linear 1 1 1 angular 
+
+timestep        10
+run				0
+velocity        all create ${temperature} ${randomSeed}
+run 			500000
+
+dump            1 all custom 100000 pulltraj.lammpstrj id mol type q x y z ix iy iz
+dump_modify     1 sort id
+
+unfix			fixCOM1
+unfix			fixCOM2
+unfix			fixtransF1
+unfix			fixtransF2
+
+velocity		clusterA set 0 0 ${PV_FW} sum yes
+velocity		clusterB set 0 0 ${PV_BW} sum yes
+
+fix 			fixtrans all momentum 1000 linear 1 1 1 angular
+
+fix 			pull clusterA smd cvel ${k_pull} ${pullvel} couple clusterB auto auto auto 0.0
+fix 			pullPrint clusterA ave/time 1 1 10000 f_pull[*] file "output_pull.dat"
+
+# Production run
+run             ${simlen}
+
+# write final configuration
+write_data      output_struct_pull.dat nocoeff

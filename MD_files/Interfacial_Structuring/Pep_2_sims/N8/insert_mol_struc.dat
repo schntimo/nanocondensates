@@ -1,0 +1,14 @@
+# Initialise parameters for units and box type
+units       real
+dimension   3
+boundary    p p p
+atom_style  full
+
+# Create new simulation box or load existing box
+read_data       final_structure_compressed.data
+molecule		random_beads random_particles.molecule
+create_atoms	0 single 0 0 0 mol random_beads 42 rotate 0 0 0 1
+
+# write final configuration
+write_data      input-structure_with_beads.data nocoeff
+

@@ -1,0 +1,89 @@
+variable temperature equal 300
+variable randomSeed equal 5991
+
+# Initialise parameters for units and box type
+units       real
+dimension   3
+boundary    p p f
+atom_style  full
+bond_style  harmonic
+dielectric  80.0
+
+# Create new simulation box or load existing box
+read_data       input_structure_pressure_sim.dat
+include         set_pair_param-Mpipi.dat
+velocity        all create ${temperature} ${randomSeed}
+special_bonds 	fene
+
+# Computational parameters
+neighbor  		3.5 multi
+neigh_modify    every 10 delay 0
+fix 			fxnve all nve
+fix             fxlange all langevin ${temperature} ${temperature} 100000.0 ${randomSeed}
+
+fix 			fixCOM all recenter 53 53 145  # adjust coordinates / group based on box size
+
+# Thermo output settings
+thermo          100000
+thermo_style    custom step pe ecoul ke temp press density
+thermo_modify   flush yes
+dump            1 all custom 1000000 result.lammpstrj id mol type q x y z
+dump_modify     1 sort id
+
+# Add initial walls
+fix				wall_1a all wall/harmonic zhi 300 0.1 0.0 80
+fix				wall_1b all wall/harmonic zlo -10 0.1 0.0 80
+
+# Relax sim by performing minimisation (this is helpful if we change the potential or sequence)
+min_style       fire
+timestep        0.0000001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.00001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.0001
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.01
+minimize 0.0 1.0e-8 1000 100000
+timestep        0.1
+minimize 0.0 1.0e-8 1000 100000
+timestep        1
+minimize 0.0 1.0e-8 1000 100000
+timestep        10
+minimize 0.0 1.0e-8 50000 100000
+
+# Equilibration A
+run 0
+velocity        all create ${temperature} ${randomSeed}
+timestep 		10
+run				300000
+
+unfix			wall_1a
+unfix			wall_1b
+fix				wall_2a all wall/harmonic zhi 350 0.1 0.0 80
+fix				wall_2b all wall/harmonic zlo -60 0.1 0.0 80
+
+velocity all scale ${temperature}
+run				500000
+
+unfix			wall_2a
+unfix			wall_2b
+
+change_box 		all boundary p p p
+
+# Equilibration B / prod
+velocity all scale ${temperature}
+timestep        10
+run 			2000000 every 200000 "reset_atoms image all"
+
+compute         myChunk2 all chunk/atom bin/1d z lower 0.02 units reduced
+fix             densityRegions2 all ave/chunk 100 100 10000 myChunk2 density/mass file densities_chunked.dat
+
+compute			compTemp all temp
+compute 		compPress all pressure compTemp
+fix				outputP all ave/time 5 2000 10000 c_compPress mode vector ave one file pressure_vector.dat
+
+timestep        10
+run 			8000000 every 200000 "reset_atoms image all"
+
+# write final configuration
+write_data      output_run.dat nocoeff

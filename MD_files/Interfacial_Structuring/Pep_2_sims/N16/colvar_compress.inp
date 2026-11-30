@@ -1,0 +1,18 @@
+colvarsTrajFrequency 0
+
+colvar {
+	name gyr
+	lowerBoundary 0
+	upperBoundary 1000
+	gyration {
+		atoms { atomNumbersRange 1-4096 }
+	}
+}
+
+linear {
+	name linearWalls
+	colvars gyr
+	forceConstant 50.0
+	centers 0.0
+}
+
